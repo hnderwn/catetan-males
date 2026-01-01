@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Stupid Notes</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --card: #ffffff;
+        --muted: #6b7280;
+        --accent: #111827;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+        color: var(--accent);
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 32px 16px;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 640px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      form {
+        flex: 1;
+        display: flex;
+        gap: 8px;
+      }
+      textarea {
+        width: 100%;
+        resize: vertical;
+        min-height: 44px;
+        max-height: 160px;
+        padding: 10px 12px;
+        font-size: 15px;
+        border-radius: 8px;
+        border: 1px solid rgba(16, 24, 40, 0.06);
+        background: transparent;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03) inset;
+        box-sizing: border-box;
+        color: var(--accent);
+      }
+      button {
+        background: var(--accent);
+        color: white;
+        border: 0;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      #notes {
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .note {
+        background: var(--card);
+        padding: 12px 14px;
+        border-radius: 10px;
+        box-shadow: 0 6px 18px rgba(16, 24, 40, 0.04);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        word-break: break-word;
+      }
+      .meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .time {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .text {
+        white-space: pre-wrap;
+        font-size: 15px;
+        line-height: 1.4;
+      }
+      .delete {
+        background: transparent;
+        border: 0;
+        color: var(--muted);
+        font-size: 18px;
+        cursor: pointer;
+      }
+      .expand {
+        background: transparent;
+        border: 0;
+        color: var(--muted);
+        font-size: 16px;
+        cursor: pointer;
+        padding: 0 6px;
+      }
+      .note .content {
+        max-height: 48px;
+        overflow: hidden;
+        transition: max-height 0.28s ease;
+      }
+      .note.expanded .content {
+        max-height: 1000px;
+      }
+      textarea {
+        transition: all 0.18s ease;
+      }
+      textarea.expanded {
+        min-height: 120px;
+        max-height: 320px;
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Stupid Notes</h1>
+        <div class="controls" aria-hidden>
+          <small class="time">mini dump · no-sync</small>
+        </div>
+      </header>
+
+      <form id="form" onsubmit="return false;">
+        <label for="input" class="visually-hidden">Tulis catatan</label>
+        <textarea id="input" rows="2" placeholder="ketik aja..."></textarea>
+        <div class="controls">
+          <button id="input-expand" type="button" aria-pressed="false" title="Perbesar input">⤢</button>
+        </div>
+      </form>
+
+      <div id="notes" aria-live="polite"></div>
+    </div>
+
+    <script>
+      const STORAGE_KEY = 'stupid_notes_v1';
+      const input = document.getElementById('input');
+      const notesEl = document.getElementById('notes');
+      const inputExpand = document.getElementById('input-expand');
+
+      let notes = [];
+      try {
+        notes = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        if (!Array.isArray(notes)) notes = [];
+      } catch (e) {
+        notes = [];
+      }
+
+      function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+      }
+
+      function render() {
+        notesEl.innerHTML = '';
+        notes.forEach((note) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'note';
+
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+
+          const time = document.createElement('div');
+          time.className = 'time';
+          time.textContent = new Date(note.ts).toLocaleString();
+
+          const controls = document.createElement('div');
+          controls.style.display = 'flex';
+          controls.style.alignItems = 'center';
+
+          const exp = document.createElement('button');
+          exp.className = 'expand';
+          exp.title = 'Perbesar / perkecil';
+          exp.textContent = '▾';
+
+          const del = document.createElement('button');
+          del.className = 'delete';
+          del.title = 'Hapus';
+          del.setAttribute('data-id', note.id);
+          del.textContent = '×';
+
+          controls.append(exp, del);
+          meta.append(time, controls);
+
+          const content = document.createElement('div');
+          content.className = 'content';
+
+          const text = document.createElement('div');
+          text.className = 'text';
+          text.textContent = note.text;
+
+          content.appendChild(text);
+          wrap.append(meta, content);
+          notesEl.appendChild(wrap);
+        });
+      }
+
+      function submit() {
+        const text = input.value.trim();
+        if (!text) return;
+        notes.unshift({ id: Date.now(), text, ts: new Date().toISOString() });
+        save();
+        input.value = '';
+        input.focus();
+        render();
+      }
+
+      // toggle input size
+      inputExpand.addEventListener('click', () => {
+        const expanded = input.classList.toggle('expanded');
+        inputExpand.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+      });
+
+      // keyboard: Ctrl+Enter (Windows) or Meta+Enter (macOS)
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
+      });
+
+      // create on blur if there's content (quick dump)
+      input.addEventListener('blur', () => {
+        if (input.value && input.value.trim()) submit();
+      });
+
+      // event delegation for delete and expand
+      notesEl.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('.delete');
+        if (delBtn) {
+          const id = Number(delBtn.getAttribute('data-id'));
+          notes = notes.filter((n) => n.id !== id);
+          save();
+          render();
+          return;
+        }
+
+        const expBtn = e.target.closest('.expand');
+        if (expBtn) {
+          const noteEl = expBtn.closest('.note');
+          const isExpanded = noteEl.classList.toggle('expanded');
+          expBtn.textContent = isExpanded ? '▴' : '▾';
+        }
+      });
+
+      input.focus();
+      render();
+    </script>
+  </body>
+</html>
